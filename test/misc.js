@@ -414,6 +414,40 @@ _:b0 <ex:p> .
     assert(!output, 'abort should have no output');
   });
 
+  it('should reject relative IRIs in every N-Quads position', () => {
+    const valid = '<ex:s> <ex:p> <ex:o> <ex:g> .';
+    const cases = [
+      '<relative> <ex:p> <ex:o> <ex:g> .',
+      '<ex:s> <relative> <ex:o> <ex:g> .',
+      '<ex:s> <ex:p> <relative> <ex:g> .',
+      '<ex:s> <ex:p> <ex:o> <relative> .',
+      '<ex:s> <ex:p> "value"^^<relative> .'
+    ];
+    assert.strictEqual(rdfCanonize.NQuads.parse(valid).length, 1);
+    for(const input of cases) {
+      assert.throws(() => rdfCanonize.NQuads.parse(input),
+        /N-Quads parse error on line 1/);
+    }
+  });
+
+  it('should check decoded N-Quads IRIs', () => {
+    const absolute = String.raw`<ex\u003As> <ex:p> "value" .`;
+    const relative = String.raw`<rel\u0061tive> <ex:p> "value" .`;
+    assert.strictEqual(rdfCanonize.NQuads.parse(absolute)[0].subject.value,
+      'ex:s');
+    assert.throws(() => rdfCanonize.NQuads.parse(relative),
+      /N-Quads parse error on line 1/);
+  });
+
+  it('should reject relative IRIs when canonicalizing N-Quads', async () => {
+    await assert.rejects(
+      rdfCanonize.canonize('<relative> <ex:p> "value" .', {
+        algorithm: 'RDFC-1.0',
+        inputFormat: 'application/n-quads'
+      }),
+      /N-Quads parse error on line 1/);
+  });
+
   it.skip('should escape IRI', async () => {
     // FIXME: determine what inputs trigger escaping code
     const input =
